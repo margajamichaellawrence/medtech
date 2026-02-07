@@ -1,0 +1,11 @@
+output = "../../../models"
+pkgname = "models"
+no-tests = true
+
+[mysql]
+  dbname = "medtech"
+  host = "localhost"
+  port = 3307
+  user = "medtech"
+  pass = "medtech"
+  sslmode = "false"

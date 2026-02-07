@@ -1,0 +1,21 @@
+CREATE TABLE jobs (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    doctor_id BIGINT UNSIGNED NOT NULL,
+    medtech_id BIGINT UNSIGNED DEFAULT NULL,
+    title VARCHAR(255) NOT NULL,
+    audio_file_url VARCHAR(500) DEFAULT NULL,
+    notes_file_url VARCHAR(500) DEFAULT NULL,
+    status ENUM('pending', 'assigned', 'in_progress', 'submitted', 'in_review', 'revision_requested', 'approved', 'completed') NOT NULL DEFAULT 'pending',
+    priority ENUM('low', 'normal', 'high', 'urgent') NOT NULL DEFAULT 'normal',
+    due_date DATETIME DEFAULT NULL,
+    duration_seconds INT UNSIGNED DEFAULT NULL COMMENT 'Audio duration in seconds',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_jobs_doctor (doctor_id),
+    INDEX idx_jobs_medtech (medtech_id),
+    INDEX idx_jobs_status (status),
+    INDEX idx_jobs_priority (priority),
+    INDEX idx_jobs_due_date (due_date),
+    CONSTRAINT fk_jobs_doctor FOREIGN KEY (doctor_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_jobs_medtech FOREIGN KEY (medtech_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
