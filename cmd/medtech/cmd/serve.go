@@ -29,7 +29,18 @@ var serveCmd = &cobra.Command{
 
 		app := fiber.New()
 
-		api.RegisterRoutes(app, c.userHandler)
+		api.RegisterRoutes(app,
+			c.userHandler,
+			c.orgHandler,
+			c.jobHandler,
+			c.dpHandler,
+			c.mpHandler,
+			c.jrHandler,
+			c.msgHandler,
+			c.payHandler,
+			c.txHandler,
+			c.alHandler,
+		)
 
 		return app.Listen(":" + cfg.Port)
 	},

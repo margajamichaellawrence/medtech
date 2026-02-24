@@ -15,7 +15,25 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/api"
+	apial "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/auditlog"
+	apidp "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/doctorprofile"
+	apijob "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/job"
+	apijr "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/jobreview"
+	apimp "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/medtechprofile"
+	apimsg "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/message"
+	apiorg "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/organization"
+	apipay "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/payment"
+	apitx "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/transcription"
 	apiuser "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/user"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/auditlog"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/doctorprofile"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/job"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/jobreview"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/medtechprofile"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/message"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/organization"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/payment"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/transcription"
 	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domains/user"
 	"github.com/lawrencemichaelmargaja/medtech/internal/testsuite"
 )
@@ -36,11 +54,20 @@ func TestMain(m *testing.M) {
 func setupApp(t *testing.T) *fiber.App {
 	t.Helper()
 	db := suite.UseDB(t)
-	svc := user.NewService(db)
-	h := apiuser.NewHandler(svc)
 
 	app := fiber.New()
-	api.RegisterRoutes(app, h)
+	api.RegisterRoutes(app,
+		apiuser.NewHandler(user.NewService(db)),
+		apiorg.NewHandler(organization.NewService(db)),
+		apijob.NewHandler(job.NewService(db)),
+		apidp.NewHandler(doctorprofile.NewService(db)),
+		apimp.NewHandler(medtechprofile.NewService(db)),
+		apijr.NewHandler(jobreview.NewService(db)),
+		apimsg.NewHandler(message.NewService(db)),
+		apipay.NewHandler(payment.NewService(db)),
+		apitx.NewHandler(transcription.NewService(db)),
+		apial.NewHandler(auditlog.NewService(db)),
+	)
 
 	return app
 }
