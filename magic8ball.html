@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic 8 Ball</title>
+
+    <!-- CSS -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #90ee90;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, sans-serif;
+        }
+
+        /* The Ball */
+        .ball {
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background-color: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow:
+                0 10px 30px rgba(0, 0, 0, 0.5),
+                inset 0 -5px 15px rgba(255, 255, 255, 0.05),
+                inset 0 5px 15px rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .ball:hover {
+            transform: scale(1.03);
+        }
+
+        .ball-text {
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            padding: 40px;
+            word-wrap: break-word;
+        }
+
+        /* Buttons */
+        .buttons {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn-shake {
+            background-color: #333;
+            color: white;
+        }
+
+        .btn-shake:hover {
+            background-color: #555;
+        }
+
+        .btn-add {
+            background-color: white;
+            color: #333;
+            border: 2px solid #333;
+        }
+
+        .btn-add:hover {
+            background-color: #f0f0f0;
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        /* Modal Box */
+        .modal {
+            background-color: white;
+            border-radius: 12px;
+            padding: 30px;
+            width: 400px;
+            max-width: 90%;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .modal textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            font-size: 14px;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            resize: vertical;
+            font-family: Arial, sans-serif;
+        }
+
+        .modal textarea:focus {
+            outline: none;
+            border-color: #333;
+        }
+
+        .modal-buttons {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .btn-save {
+            background-color: #333;
+            color: white;
+        }
+
+        .btn-save:hover {
+            background-color: #555;
+        }
+
+        .btn-close {
+            background-color: #ccc;
+            color: #333;
+        }
+
+        .btn-close:hover {
+            background-color: #aaa;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- The Ball -->
+    <div class="ball" id="ball">
+        <span class="ball-text" id="ballText">Ask me...</span>
+    </div>
+
+    <!-- Buttons -->
+    <div class="buttons">
+        <button class="btn btn-shake" id="shakeBtn">Click Me 🎱</button>
+        <button class="btn btn-add" id="addBtn">Add Answers ➕</button>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <h2>Add Custom Answers</h2>
+            <textarea id="answersInput" placeholder="Type one answer per line..."></textarea>
+            <div class="modal-buttons">
+                <button class="btn btn-close" id="closeBtn">Close</button>
+                <button class="btn btn-save" id="saveBtn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // Default answers
+        var answers = ["Yes", "No", "Maybe", "Ask again later"];
+
+        // Get elements
+        var ballText = document.getElementById("ballText");
+        var shakeBtn = document.getElementById("shakeBtn");
+        var addBtn = document.getElementById("addBtn");
+        var modalOverlay = document.getElementById("modalOverlay");
+        var answersInput = document.getElementById("answersInput");
+        var saveBtn = document.getElementById("saveBtn");
+        var closeBtn = document.getElementById("closeBtn");
+
+        // Shake the ball — pick a random answer
+        shakeBtn.addEventListener("click", function () {
+            var randomIndex = Math.floor(Math.random() * answers.length);
+            ballText.textContent = answers[randomIndex];
+        });
+
+        // Open the modal
+        addBtn.addEventListener("click", function () {
+            answersInput.value = answers.join("\n");
+            modalOverlay.classList.add("active");
+        });
+
+        // Close the modal
+        closeBtn.addEventListener("click", function () {
+            modalOverlay.classList.remove("active");
+        });
+
+        // Save new answers
+        saveBtn.addEventListener("click", function () {
+            var lines = answersInput.value.split("\n");
+            var newAnswers = [];
+
+            for (var i = 0; i < lines.length; i++) {
+                var trimmed = lines[i].trim();
+                if (trimmed !== "") {
+                    newAnswers.push(trimmed);
+                }
+            }
+
+            if (newAnswers.length > 0) {
+                answers = newAnswers;
+            }
+
+            modalOverlay.classList.remove("active");
+        });
+
+        // Close modal when clicking outside of it
+        modalOverlay.addEventListener("click", function (e) {
+            if (e.target === modalOverlay) {
+                modalOverlay.classList.remove("active");
+            }
+        });
+    </script>
+
+</body>
+</html>

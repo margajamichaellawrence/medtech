@@ -3,97 +3,136 @@ package api
 import (
 	"github.com/gofiber/fiber/v2"
 
-	apial "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/auditlog"
-	apidp "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/doctorprofile"
-	apijob "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/job"
-	apijr "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/jobreview"
-	apimp "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/medtechprofile"
-	apimsg "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/message"
-	apiorg "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/organization"
-	apipay "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/payment"
-	apitx "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/transcription"
-	apiuser "github.com/lawrencemichaelmargaja/medtech/internal/medtech/api/user"
+	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/auth"
 )
 
-func RegisterRoutes(
-	app *fiber.App,
-	userHandler *apiuser.Handler,
-	orgHandler *apiorg.Handler,
-	jobHandler *apijob.Handler,
-	dpHandler *apidp.Handler,
-	mpHandler *apimp.Handler,
-	jrHandler *apijr.Handler,
-	msgHandler *apimsg.Handler,
-	payHandler *apipay.Handler,
-	txHandler *apitx.Handler,
-	alHandler *apial.Handler,
-) {
-	users := app.Group("/users")
-	users.Post("/", userHandler.Create)
-	users.Get("/", userHandler.List)
-	users.Get("/:id", userHandler.Get)
-	users.Patch("/:id", userHandler.Update)
-	users.Delete("/:id", userHandler.Delete)
+// Route paths for auth.
+var (
+	PathLogin     = Path + "/login"
+	PathRefresh   = Path + "/refresh"
+	PathLogout    = Path + "/logout"
+	PathLogoutAll = Path + "/logout-all"
+)
 
-	orgs := app.Group("/organizations")
-	orgs.Post("/", orgHandler.Create)
-	orgs.Get("/", orgHandler.List)
-	orgs.Get("/:id", orgHandler.Get)
-	orgs.Patch("/:id", orgHandler.Update)
-	orgs.Delete("/:id", orgHandler.Delete)
+// Role constants for readability.
+const (
+	roleAdmin   = "admin"
+	roleDoctor  = "doctor"
+	roleMedtech = "medtech"
+)
 
-	jobs := app.Group("/jobs")
-	jobs.Post("/", jobHandler.Create)
-	jobs.Get("/", jobHandler.List)
-	jobs.Get("/:id", jobHandler.Get)
-	jobs.Patch("/:id", jobHandler.Update)
-	jobs.Delete("/:id", jobHandler.Delete)
+// routes registers all API routes.
+func (m *Mux) routes() error {
+	authn := auth.Middleware(m.jwt)
 
-	dp := app.Group("/doctor-profiles")
-	dp.Post("/", dpHandler.Create)
-	dp.Get("/", dpHandler.List)
-	dp.Get("/:id", dpHandler.Get)
-	dp.Patch("/:id", dpHandler.Update)
-	dp.Delete("/:id", dpHandler.Delete)
+	// Role shortcuts — these run AFTER authn, so claims are available.
+	adminOnly := auth.RequireRole(roleAdmin)
+	adminOrDoctor := auth.RequireRole(roleAdmin, roleDoctor)
+	adminOrMedtech := auth.RequireRole(roleAdmin, roleMedtech)
+	anyRole := auth.RequireRole(roleAdmin, roleDoctor, roleMedtech)
 
-	mp := app.Group("/medtech-profiles")
-	mp.Post("/", mpHandler.Create)
-	mp.Get("/", mpHandler.List)
-	mp.Get("/:id", mpHandler.Get)
-	mp.Patch("/:id", mpHandler.Update)
-	mp.Delete("/:id", mpHandler.Delete)
+	// =========================================================================
+	// PUBLIC ROUTES
+	// =========================================================================
 
-	jr := app.Group("/job-reviews")
-	jr.Post("/", jrHandler.Create)
-	jr.Get("/", jrHandler.List)
-	jr.Get("/:id", jrHandler.Get)
-	jr.Patch("/:id", jrHandler.Update)
-	jr.Delete("/:id", jrHandler.Delete)
+	m.get(PathHealth, m.health)
+	m.post(PathLogin, m.login)
+	m.post(PathRefresh, m.refresh)
+	m.post(PathLogout, m.logout)
+	m.post(PathLogoutAll, m.logoutAll, authn)
 
-	msgs := app.Group("/messages")
-	msgs.Post("/", msgHandler.Create)
-	msgs.Get("/", msgHandler.List)
-	msgs.Get("/:id", msgHandler.Get)
-	msgs.Patch("/:id", msgHandler.Update)
-	msgs.Delete("/:id", msgHandler.Delete)
+	// =========================================================================
+	// ADMIN ONLY — Users, Organizations, Payments, Audit Logs
+	// =========================================================================
 
-	pays := app.Group("/payments")
-	pays.Post("/", payHandler.Create)
-	pays.Get("/", payHandler.List)
-	pays.Get("/:id", payHandler.Get)
-	pays.Patch("/:id", payHandler.Update)
-	pays.Delete("/:id", payHandler.Delete)
+	// Users (admin manages all users)
+	m.get(PathUser, m.listUsers, authn, adminOnly)
+	m.post(PathUser, m.createUser, authn, adminOnly)
+	m.get(PathUserID, m.getUser, authn, anyRole)          // all roles can view (handler enforces "own only")
+	m.patch(PathUserID, m.updateUser, authn, adminOnly)
+	m.delete(PathUserID, m.deleteUser, authn, adminOnly)
 
-	txs := app.Group("/transcriptions")
-	txs.Post("/", txHandler.Create)
-	txs.Get("/", txHandler.List)
-	txs.Get("/:id", txHandler.Get)
-	txs.Patch("/:id", txHandler.Update)
-	txs.Delete("/:id", txHandler.Delete)
+	// Organizations (admin manages, everyone can view)
+	m.get(PathOrganization, m.listOrganizations, authn, anyRole)
+	m.get(PathOrganizationID, m.getOrganization, authn, anyRole)
+	m.post(PathOrganization, m.createOrganization, authn, adminOnly)
+	m.patch(PathOrganizationID, m.updateOrganization, authn, adminOnly)
+	m.delete(PathOrganizationID, m.deleteOrganization, authn, adminOnly)
 
-	// audit logs are append-only — no update or delete
-	als := app.Group("/audit-logs")
-	als.Post("/", alHandler.Create)
-	als.Get("/", alHandler.List)
-	als.Get("/:id", alHandler.Get)
+	// Payments (admin manages, doctor/medtech view own — handler enforces)
+	m.get(PathPayment, m.listPayments, authn, anyRole)
+	m.get(PathPaymentID, m.getPayment, authn, anyRole)
+	m.post(PathPayment, m.createPayment, authn, adminOnly)
+	m.patch(PathPaymentID, m.updatePayment, authn, adminOnly)
+	m.delete(PathPaymentID, m.deletePayment, authn, adminOnly)
+
+	// Audit Logs (admin only — append-only, no update or delete)
+	m.get(PathAuditLog, m.listAuditLogs, authn, adminOnly)
+	m.get(PathAuditLogID, m.getAuditLog, authn, adminOnly)
+	m.post(PathAuditLog, m.createAuditLog, authn, adminOnly)
+
+	// =========================================================================
+	// JOBS — admin + doctor create, medtech works on assigned
+	// =========================================================================
+
+	m.get(PathJob, m.listJobs, authn, anyRole)
+	m.get(PathJobID, m.getJob, authn, anyRole)
+	m.post(PathJob, m.createJob, authn, adminOrDoctor)
+	m.patch(PathJobID, m.updateJob, authn, anyRole)        // all roles can update (handler enforces what fields)
+	m.delete(PathJobID, m.deleteJob, authn, adminOrDoctor)
+
+	// =========================================================================
+	// PROFILES — each role manages their own
+	// =========================================================================
+
+	// Doctor Profiles (admin + doctor create/update, everyone can view)
+	m.get(PathDoctorProfile, m.listDoctorProfiles, authn, anyRole)
+	m.get(PathDoctorProfileID, m.getDoctorProfile, authn, anyRole)
+	m.post(PathDoctorProfile, m.createDoctorProfile, authn, adminOrDoctor)
+	m.patch(PathDoctorProfileID, m.updateDoctorProfile, authn, adminOrDoctor)
+	m.delete(PathDoctorProfileID, m.deleteDoctorProfile, authn, adminOnly)
+
+	// Medtech Profiles (admin + medtech create/update, everyone can view)
+	m.get(PathMedtechProfile, m.listMedtechProfiles, authn, anyRole)
+	m.get(PathMedtechProfileID, m.getMedtechProfile, authn, anyRole)
+	m.post(PathMedtechProfile, m.createMedtechProfile, authn, adminOrMedtech)
+	m.patch(PathMedtechProfileID, m.updateMedtechProfile, authn, adminOrMedtech)
+	m.delete(PathMedtechProfileID, m.deleteMedtechProfile, authn, adminOnly)
+
+	// =========================================================================
+	// TRANSCRIPTIONS — medtech creates, doctor/admin view
+	// =========================================================================
+
+	m.get(PathTranscription, m.listTranscriptions, authn, anyRole)
+	m.get(PathTranscriptionID, m.getTranscription, authn, anyRole)
+	m.post(PathTranscription, m.createTranscription, authn, adminOrMedtech)
+	m.patch(PathTranscriptionID, m.updateTranscription, authn, adminOrMedtech)
+	m.delete(PathTranscriptionID, m.deleteTranscription, authn, adminOnly)
+
+	// =========================================================================
+	// JOB REVIEWS — doctor reviews, admin manages
+	// =========================================================================
+
+	m.get(PathJobReview, m.listJobReviews, authn, anyRole)
+	m.get(PathJobReviewID, m.getJobReview, authn, anyRole)
+	m.post(PathJobReview, m.createJobReview, authn, adminOrDoctor)
+	m.patch(PathJobReviewID, m.updateJobReview, authn, adminOrDoctor)
+	m.delete(PathJobReviewID, m.deleteJobReview, authn, adminOnly)
+
+	// =========================================================================
+	// MESSAGES — everyone sends/views (handler enforces own conversations)
+	// =========================================================================
+
+	m.get(PathMessage, m.listMessages, authn, anyRole)
+	m.get(PathMessageID, m.getMessage, authn, anyRole)
+	m.post(PathMessage, m.createMessage, authn, anyRole)
+	m.patch(PathMessageID, m.updateMessage, authn, anyRole)
+	m.delete(PathMessageID, m.deleteMessage, authn, adminOnly)
+
+	return nil
+}
+
+// health is a simple health check endpoint.
+func (m *Mux) health(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"status": "ok"})
 }

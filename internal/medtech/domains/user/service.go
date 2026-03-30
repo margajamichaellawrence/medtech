@@ -11,6 +11,11 @@ import (
 	"github.com/lawrencemichaelmargaja/medtech/internal/medtech/domainmodels"
 )
 
+type LoginInput struct {
+	Email    string
+	Password string
+}
+
 type CreateInput struct {
 	Email     string
 	Password  string
@@ -85,6 +90,26 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*domainmodels.
 	}
 
 	return result, tx.Commit()
+}
+
+func (s *Service) Login(ctx context.Context, input LoginInput) (*domainmodels.User, error) {
+	if input.Email == "" {
+		return nil, fmt.Errorf("email is required")
+	}
+	if input.Password == "" {
+		return nil, fmt.Errorf("password is required")
+	}
+
+	u, err := s.store.User(ctx, s.db, Filter{Email: null.StringFrom(input.Email)})
+	if err != nil {
+		return nil, fmt.Errorf("invalid credentials")
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(input.Password)); err != nil {
+		return nil, fmt.Errorf("invalid credentials")
+	}
+
+	return u, nil
 }
 
 func (s *Service) Get(ctx context.Context, filter Filter) (*domainmodels.User, error) {
